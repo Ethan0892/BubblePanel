@@ -1,0 +1,32 @@
+daily:
+  enabled: true
+  command:
+    name: daily
+    permission: bubblepanel.daily
+    aliases: [dailyreward, rewards] # Note: plugin.yml controls actual aliases; this is informational
+  gui:
+    title: "<#80FF00><b>ᴅ<#8BFE00><b>ᴀ<#95FC00><b>ɪ<#A0FB00><b>ʟ<#AAF900><b>ʏ <#C0F700><b>ʀ<#CAF500><b>ᴇ<#D5F400><b>ᴡ<#DFF200><b>ᴀ<#EAF100><b>ʀ<#F4EF00><b>ᴅ<#FFEE00><b>s"
+    rows: 3
+    fill: "AIR" # set to AIR or any other material to fill background
+    slot: 13
+    base:
+      material: "CHEST"
+      name: "<dark_purple>Claim Daily Reward"
+      lore:
+        - "<dark_purple><b>| <#fcfc54><b>Daily Key"
+    claimed:
+      material: "BARRIER"
+      name: "<red>You have already claimed the reward today!"
+      lore:
+        - "<dark_purple><b>| <white>Claim again in <aqua>{countdown}"
+        - "<dark_purple><b>| <gray>Resets every midnight {tz}"
+  time:
+    timezone: "UTC"           # IANA ID (e.g., UTC, Europe/London, America/New_York)
+    date-format: "dd/MM/yyyy"  # used for storing last reward date
+    reset-time: "00:00:00"     # HH:mm:ss in the timezone above
+    countdown: true
+  rewards:
+    # Try these in order; {player} placeholder will be replaced
+    # You can remove lines you don’t use. If none work, first will be attempted.
+    commands:
+      - "crate key give {player} daily 1"           

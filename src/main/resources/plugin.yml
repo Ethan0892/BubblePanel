@@ -1,0 +1,19 @@
+name: BubblePanel
+main: com.bubblecraft.bubblepanel.BubblePanelPlugin
+version: ${version}
+api-version: "1.21"
+folia-supported: true
+load: POSTWORLD
+libraries:
+  - net.kyori:adventure-text-minimessage:4.17.0
+depend: [ ]
+softdepend: [ PlaceholderAPI, CommandPanels, CrateReloaded, CrazyCrates ]
+commands:
+  daily:
+    description: Open the daily rewards panel
+    usage: /daily
+    aliases: [ dailyreward, rewards ]
+    permission: bubblepanel.daily
+permissions:
+  bubblepanel.daily:
+    default: true
