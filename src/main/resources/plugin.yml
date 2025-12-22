@@ -1,4 +1,5 @@
-name: BubblePanel
+name: BubbleDailyRewards
+description: "🎁 Stunning daily rewards GUI with MiniMessage styling! 🌟 One command (/daily) to claim awesome crate keys & rewards. ⏰ Daily auto-reset (configurable timezone). Perfect for any server! 🚀"
 main: com.bubblecraft.bubblepanel.BubblePanelPlugin
 version: ${version}
 api-version: "1.21"
@@ -14,6 +15,14 @@ commands:
     usage: /daily
     aliases: [ dailyreward, rewards ]
     permission: bubblepanel.daily
+  bdr:
+    description: Admin command for BubbleDailyRewards
+    usage: /bdr reload
+    permission: bubbledailyrewards.admin
 permissions:
   bubblepanel.daily:
     default: true
+  bubbledailyrewards.daily:
+    default: true
+  bubbledailyrewards.admin:
+    default: op

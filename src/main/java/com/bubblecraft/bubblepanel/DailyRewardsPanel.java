@@ -4,7 +4,6 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -15,21 +14,23 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-import java.time.*;
-import java.time.format.DateTimeFormatter;
+import java.time.ZoneId;
 import java.util.*;
 
 public class DailyRewardsPanel implements Listener {
     private final BubblePanelPlugin plugin;
+    private final DailyRewardsService service;
     private final String cfgRoot = "daily";
     private final Map<UUID, Inventory> open = new HashMap<>();
     private final Map<UUID, Integer> refreshTasks = new HashMap<>();
 
     public DailyRewardsPanel(BubblePanelPlugin plugin) {
         this.plugin = plugin;
+        this.service = plugin.getDailyService();
     }
 
     public void open(Player p) {
+        if (!plugin.getConfig().getBoolean(cfgRoot + ".enabled", true)) return;
         String title = plugin.getConfig().getString(cfgRoot + ".gui.title");
         int rows = Math.max(1, Math.min(6, plugin.getConfig().getInt(cfgRoot + ".gui.rows", 3)));
         Material fillMat = matOrAir(plugin.getConfig().getString(cfgRoot + ".gui.fill", "AIR"));
@@ -44,15 +45,14 @@ public class DailyRewardsPanel implements Listener {
         if (slot >= 0 && slot < inv.getSize()) inv.setItem(slot, buildSlot(p));
         p.openInventory(inv);
         open.put(p.getUniqueId(), inv);
-    startRefreshTask(p);
+        playSound(p, "sounds.gui-open", null, 1f, 1f);
+        startRefreshTask(p);
     }
 
     private ItemStack buildSlot(Player p) {
-        ZoneId tz = zoneId();
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern(plugin.getConfig().getString(cfgRoot + ".time.date-format", "dd/MM/yyyy")).withZone(tz);
-        String last = plugin.getConfig().getString("players." + p.getUniqueId() + ".last_reward_claimed", "");
-        String today = fmt.format(ZonedDateTime.now(tz));
-        boolean claimed = today.equals(last);
+        ZoneId tz = service.zoneId();
+        boolean claimed = service.hasClaimedToday(p.getUniqueId());
+        String countdown = plugin.getConfig().getBoolean(cfgRoot + ".time.countdown", true) ? service.countdown() : "";
         if (claimed) {
             Material m = matOr(Material.BARRIER, cfgRoot + ".gui.claimed.material");
             ItemStack barrier = new ItemStack(m);
@@ -63,7 +63,7 @@ public class DailyRewardsPanel implements Listener {
             List<String> loreCfg = plugin.getConfig().getStringList(cfgRoot + ".gui.claimed.lore");
             if (loreCfg != null) {
                 for (String line : loreCfg) {
-                    line = line.replace("{countdown}", countdown(tz))
+                    line = line.replace("{countdown}", countdown)
                                .replace("{tz}", tz.getId());
                     lore.add(MiniMsg.parse(line));
                 }
@@ -79,7 +79,13 @@ public class DailyRewardsPanel implements Listener {
             meta.displayName(MiniMsg.parse(name));
             List<Component> lore = new ArrayList<>();
             List<String> loreCfg = plugin.getConfig().getStringList(cfgRoot + ".gui.base.lore");
-            if (loreCfg != null) for (String line : loreCfg) lore.add(MiniMsg.parse(line));
+            if (loreCfg != null) {
+                for (String line : loreCfg) {
+                    line = line.replace("{countdown}", countdown)
+                               .replace("{tz}", tz.getId());
+                    lore.add(MiniMsg.parse(line));
+                }
+            }
             meta.lore(lore);
             chest.setItemMeta(meta);
             return chest;
@@ -96,28 +102,41 @@ public class DailyRewardsPanel implements Listener {
         e.setCancelled(true);
         int slot = plugin.getConfig().getInt(cfgRoot + ".gui.slot", 13);
         if (e.getRawSlot() == slot) {
-            String path = "players." + p.getUniqueId() + ".last_reward_claimed";
-            ZoneId tz = zoneId();
-            DateTimeFormatter fmt = DateTimeFormatter.ofPattern(plugin.getConfig().getString(cfgRoot + ".time.date-format", "dd/MM/yyyy")).withZone(tz);
-            String todayGmt = fmt.format(ZonedDateTime.now(tz));
-            String last = plugin.getConfig().getString(path, "");
-            if (!todayGmt.equals(last)) {
-                // Set last claimed date
-                plugin.getConfig().set(path, todayGmt);
-                plugin.saveConfig();
+            ZoneId tz = service.zoneId();
+            if (!service.hasClaimedToday(p.getUniqueId())) {
+                // Set last claimed date in data.yml
+                plugin.getDataStore().setLastClaimed(p.getUniqueId(), service.todayString(tz));
                 // Execute configured reward commands
                 String name = p.getName();
+                String uuid = p.getUniqueId().toString();
+                String world = p.getWorld().getName();
                 List<String> cmds = plugin.getConfig().getStringList(cfgRoot + ".rewards.commands");
                 if (cmds == null || cmds.isEmpty()) cmds = Collections.singletonList("cc give virtual daily 1 {player}");
+                boolean runAsPlayer = plugin.getConfig().getBoolean(cfgRoot + ".rewards.run-as-player", false);
                 for (String cmd : cmds) {
-                    cmd = cmd.replace("{player}", name);
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+                    cmd = cmd.replace("{player}", name)
+                             .replace("{uuid}", uuid)
+                             .replace("{world}", world);
+                    if (cmd.startsWith("/")) cmd = cmd.substring(1);
+                    if (runAsPlayer) {
+                        Bukkit.dispatchCommand(p, cmd);
+                    } else {
+                        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+                    }
                 }
-                p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
+                playSound(p, "sounds.claim-success", Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
+                sendMessage(p, "messages.claim-success", "<green>You claimed your daily reward!");
+                boolean closeOnClaim = plugin.getConfig().getBoolean(cfgRoot + ".gui.close-on-claim", false);
+                if (closeOnClaim) {
+                    p.closeInventory();
+                }
                 // refresh
                 inv.setItem(slot, buildSlot(p));
             } else {
-                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
+                playSound(p, "sounds.already-claimed", Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
+                String countdown = plugin.getConfig().getBoolean(cfgRoot + ".time.countdown", true) ? service.countdown() : "";
+                sendMessage(p, "messages.already-claimed", "<yellow>You have already claimed today! Next in <aqua>{countdown}")
+                        .replace("{countdown}", countdown);
             }
         }
     }
@@ -135,32 +154,64 @@ public class DailyRewardsPanel implements Listener {
         // cancel old
         Integer exist = refreshTasks.remove(id);
         if (exist != null) Bukkit.getScheduler().cancelTask(exist);
+        long intervalTicks = Math.max(0L, plugin.getConfig().getLong(cfgRoot + ".gui.refresh-interval-ticks", 20L));
+        if (intervalTicks <= 0L) return;
+
         int taskId = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             Inventory inv = open.get(id);
             if (inv == null) return;
             if (!(p.getOpenInventory() != null && Objects.equals(p.getOpenInventory().getTopInventory(), inv))) return;
             int slot = plugin.getConfig().getInt(cfgRoot + ".gui.slot", 13);
             inv.setItem(slot, buildSlot(p));
-        }, 20L, 20L).getTaskId();
+        }, intervalTicks, intervalTicks).getTaskId();
         refreshTasks.put(id, taskId);
     }
 
-    private String countdown(ZoneId tz) {
-        LocalTime reset = LocalTime.parse(plugin.getConfig().getString(cfgRoot + ".time.reset-time", "00:00:00"));
-        ZonedDateTime now = ZonedDateTime.now(tz);
-        ZonedDateTime nextReset = now.with(reset);
-        if (!now.isBefore(nextReset)) nextReset = nextReset.plusDays(1);
-        Duration d = Duration.between(now, nextReset);
-        long secs = Math.max(0, d.getSeconds());
-        long h = secs / 3600;
-        long m = (secs % 3600) / 60;
-        long s = secs % 60;
-        return String.format("%02d:%02d:%02d", h, m, s);
+    public void refreshAllOpen() {
+        int slot = plugin.getConfig().getInt(cfgRoot + ".gui.slot", 13);
+        for (UUID uuid : new ArrayList<>(open.keySet())) {
+            Player p = Bukkit.getPlayer(uuid);
+            if (p == null) continue;
+            Inventory inv = open.get(uuid);
+            if (inv == null) continue;
+            if (slot >= 0 && slot < inv.getSize()) {
+                inv.setItem(slot, buildSlot(p));
+            }
+        }
     }
 
-    private ZoneId zoneId() {
-        String id = plugin.getConfig().getString(cfgRoot + ".time.timezone", "UTC");
-        try { return ZoneId.of(id); } catch (Exception e) { return ZoneOffset.UTC; }
+    private String message(String path, String fallback) {
+        String prefix = plugin.getConfig().getString("messages.prefix", "");
+        String raw = plugin.getConfig().getString(path, fallback);
+        if (raw == null) raw = fallback;
+        return raw.replace("{prefix}", prefix);
+    }
+
+    private String sendMessage(Player p, String path, String fallback) {
+        String msg = message(path, fallback);
+        if (!msg.isBlank()) {
+            p.sendMessage(MiniMsg.parse(msg));
+        }
+        return msg;
+    }
+
+    private void playSound(Player p, String basePath, Sound def, float defVol, float defPitch) {
+        boolean enabled = plugin.getConfig().getBoolean(basePath + ".enabled", true);
+        if (!enabled) return;
+
+        Sound sound = def;
+        String soundName = plugin.getConfig().getString(basePath + ".sound");
+        if (soundName != null && !soundName.isBlank()) {
+            try {
+                sound = Sound.valueOf(soundName);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        if (sound == null) return;
+
+        float vol = (float) plugin.getConfig().getDouble(basePath + ".volume", defVol);
+        float pitch = (float) plugin.getConfig().getDouble(basePath + ".pitch", defPitch);
+        p.playSound(p.getLocation(), sound, vol, pitch);
     }
 
     private Material matOr(Material def, String path) {

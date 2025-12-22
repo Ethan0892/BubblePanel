@@ -9,6 +9,8 @@ daily:
     rows: 3
     fill: "AIR" # set to AIR or any other material to fill background
     slot: 13
+    refresh-interval-ticks: 20 # 20 ticks = 1 second; set 0 to disable auto-refresh
+    close-on-claim: false
     base:
       material: "CHEST"
       name: "<dark_purple>Claim Daily Reward"
@@ -27,6 +29,44 @@ daily:
     countdown: true
   rewards:
     # Try these in order; {player} placeholder will be replaced
+    # Supported placeholders: {player}, {uuid}, {world}
     # You can remove lines you don’t use. If none work, first will be attempted.
+    run-as-player: false # false = console dispatch, true = player dispatch
     commands:
       - "crate key give {player} daily 1"           
+
+messages:
+  prefix: "<gray>[<gold>BubbleDailyRewards</gold>]</gray> "
+  reload-success: "{prefix}<green>Reloaded configuration and data."
+  no-permission: "{prefix}<red>You don't have permission."
+  only-player: "{prefix}<red>This command can only be run by a player."
+  disabled: "{prefix}<red>Daily rewards are currently disabled."
+  claim-success: "{prefix}<green>You claimed your daily reward!"
+  already-claimed: "{prefix}<yellow>You already claimed today. Next in <aqua>{countdown}"
+
+sounds:
+  gui-open:
+    enabled: false
+    sound: "UI_BUTTON_CLICK"
+    volume: 0.8
+    pitch: 1.2
+  claim-success:
+    enabled: true
+    sound: "ENTITY_PLAYER_LEVELUP"
+    volume: 1.0
+    pitch: 1.2
+  already-claimed:
+    enabled: true
+    sound: "BLOCK_NOTE_BLOCK_BASS"
+    volume: 1.0
+    pitch: 0.5
+
+storage:
+  data-file: "data.yml"
+  migrate-players-from-config: true
+  clear-players-from-config-after-migrate: false
+  save-on-claim: true
+  save-debounce-ms: 250
+  autosave:
+    enabled: true
+    interval-seconds: 120

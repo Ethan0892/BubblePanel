@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "com.bubblecraft"
-version = "0.1.0"
+version = "1.1.0"
 
 defaultTasks("build")
 
@@ -16,10 +16,12 @@ java {
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://repo.extendedclip.com/content/repositories/placeholderapi/")
 }
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.3-R0.1-SNAPSHOT")
+    compileOnly("me.clip:placeholderapi:2.11.6")
     // Purpur matches Paper API; using Paper API for compileOnly is standard
     implementation("net.kyori:adventure-api:4.17.0")
     implementation("net.kyori:adventure-text-minimessage:4.17.0")

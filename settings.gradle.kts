@@ -1,1 +1,1 @@
-rootProject.name = "BubblePanel"
+rootProject.name = "BubbleDailyRewards"
