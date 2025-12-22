@@ -41,6 +41,11 @@ public class BubbleDailyRewardsPlaceholders extends PlaceholderExpansion {
     }
 
     @Override
+    public boolean canRegister() {
+        return true;
+    }
+
+    @Override
     public String onRequest(OfflinePlayer player, String params) {
         if (params == null) return null;
 

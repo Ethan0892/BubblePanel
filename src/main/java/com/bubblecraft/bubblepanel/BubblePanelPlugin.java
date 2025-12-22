@@ -30,9 +30,13 @@ public class BubblePanelPlugin extends JavaPlugin {
 
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             try {
-                new BubbleDailyRewardsPlaceholders(this, "bubbledailyrewards").register();
-                new BubbleDailyRewardsPlaceholders(this, "bdr").register();
-                getLogger().info("PlaceholderAPI placeholders registered: %bubbledailyrewards_*% and %bdr_*%.");
+                boolean ok1 = new BubbleDailyRewardsPlaceholders(this, "bubbledailyrewards").register();
+                boolean ok2 = new BubbleDailyRewardsPlaceholders(this, "bdr").register();
+                if (ok1 || ok2) {
+                    getLogger().info("PlaceholderAPI placeholders registered: %bubbledailyrewards_*% and/or %bdr_*%.");
+                } else {
+                    getLogger().warning("PlaceholderAPI expansion registration returned false.");
+                }
             } catch (Throwable t) {
                 getLogger().warning("Failed to register PlaceholderAPI expansion: " + t.getMessage());
             }
